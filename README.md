@@ -137,3 +137,8 @@ There is no automated test suite yet; changes are checked with snapshots and by 
 The editor is built on [CodeMirror](https://codemirror.net) and
 [Lezer](https://lezer.codemirror.net); tables are rendered with
 [marked](https://marked.js.org). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## License
+
+[MIT](LICENSE). Bundled third-party code keeps its own licenses, listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
