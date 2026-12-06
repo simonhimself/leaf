@@ -173,7 +173,6 @@ private struct TitleStrip: View {
     let toggleSource: () -> Void
     let leftInset: CGFloat
     let dark: Bool
-    @State private var hovering = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -195,29 +194,27 @@ private struct TitleStrip: View {
                 Spacer()
                 ChromeButton(symbol: source ? "eye" : "chevron.left.forwardslash.chevron.right",
                              help: source ? "Show Rendered Page (⌘E)" : "Show Markdown (⌘E)",
-                             active: source, hovering: hovering, dark: dark, action: toggleSource)
+                             active: source, dark: dark, action: toggleSource)
                 ChromeButton(symbol: dark ? "sun.max" : "moon",
                              help: dark ? "Paper (⇧⌘D)" : "Night (⇧⌘D)",
-                             active: false, hovering: hovering, dark: dark, action: { Theme.shared.toggle() })
+                             active: false, dark: dark, action: { Theme.shared.toggle() })
             }
             .padding(.top, 4)
             .padding(.trailing, 10)
         }
         .frame(height: 34)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
     }
 }
 
-/// A faint icon button in the title strip; fully visible while the strip is hovered
-/// (or while its mode is on, so you can see you're in it).
+/// A faint icon button in the title strip; fully visible only while the pointer is over
+/// this button (or while its mode is on, so you can see you're in it).
 private struct ChromeButton: View {
     let symbol: String
     let help: String
     let active: Bool
-    let hovering: Bool
     let dark: Bool
     let action: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
@@ -229,6 +226,8 @@ private struct ChromeButton: View {
         .buttonStyle(.plain)
         .foregroundStyle(dark ? Color(white: 0.6) : Color(red: 0.45, green: 0.44, blue: 0.41))
         .opacity(hovering || active ? 1 : 0.45)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
         .help(help)
     }
 }
