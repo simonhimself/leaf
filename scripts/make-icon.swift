@@ -138,7 +138,7 @@ for base in [16, 32, 128, 256, 512] {
     }
 }
 try! drawIcon(size: 1024).representation(using: .png, properties: [:])!
-    .write(to: URL(fileURLWithPath: root + "/Resources/icon-1024.png"))
+    .write(to: URL(fileURLWithPath: root + "/docs/assets/icon.png"))
 
 let task = Process()
 task.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")

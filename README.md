@@ -1,37 +1,139 @@
+<img src="docs/assets/icon.png" alt="Leaf app icon: a smiling green leaf on a paper-coloured tile" width="96" align="right">
+
 # Leaf
 
-A small, fast Markdown editor for macOS. Files open looking rendered; click into a line
-to edit it and its Markdown shows just there. Paper (light) and Night (dark) follow the
-system, with a toggle.
+**A small, fast Markdown editor for macOS.** Files open looking like a finished page;
+click into a line to edit it, and the Markdown appears only there.
 
-- **⌘S** saves. Nothing else ever writes your file (no autosave, no reformatting).
-  A dot by the filename means unsaved changes; closing or quitting asks first.
-- **Live reload**: when another app or agent changes the file and you have no unsaved
-  edits, the window updates. If you do have unsaved edits, yours are kept.
-- **⇧⌘D** toggles Paper / Night until the system next switches appearance.
-- **⌘F** find, **⌘B / ⌘I** bold / italic, click a checkbox to tick it,
-  click a link to open it (⌘-click while editing that line).
-- Leaf menu → **Make Leaf the Default Markdown App**.
+![Leaf in its light Paper theme, showing a rendered note with headings, a quote, a checklist, a table and a code block](docs/assets/paper.png)
 
-## Build
+![Leaf in its dark Night theme while editing: the paragraph being edited shows its Markdown symbols, the rest stays rendered](docs/assets/night-editing.png)
 
-Needs only the Xcode Command Line Tools (`xcode-select --install`).
+*Real screenshots of Leaf with the bundled [`docs/sample.md`](docs/sample.md). Top: Paper.
+Bottom: Night, with the cursor in the first paragraph.*
+
+**[Build and install it →](#install)** (macOS 15 or later; tested on Apple silicon)
+
+## Read and edit Markdown without opening an IDE
+
+- **Open instantly, read comfortably.** Double-click a `.md` file and it opens as a clean
+  page: serif Paper in light mode, a focused Night theme in dark mode, text that scales
+  with the window.
+- **Edit in place, without surprises.** Click any line to edit its Markdown. Leaf never
+  rewrites or reformats your file: saving with ⌘S changes only what you typed, and
+  macOS smart quotes and dashes are turned off so `---` and `"` stay as they are.
+- **Keep up with other tools.** When an agent, script or another editor changes the
+  file, the window updates by itself, unless you have unsaved edits of your own.
+
+## Install
+
+Leaf is built from source. You need the Xcode Command Line Tools
+(`xcode-select --install`); the full Xcode app isn't required.
 
 ```sh
-./build.sh            # → build/Leaf.app
-./build.sh install    # also copies it to ~/Applications
+git clone https://github.com/simonhimself/leaf.git
+cd leaf
+./build.sh install
 ```
 
-The editor page is CodeMirror, bundled into `Resources/web/editor.js`. After changing
-`editor-src/main.js`, rebuild it with `cd editor-src && npm install && npm run build`.
+This builds `build/Leaf.app` and copies it to `~/Applications/Leaf.app`. To open
+Markdown files with Leaf on double-click, choose **Leaf → Make Leaf the Default
+Markdown App** (macOS asks you to confirm), or use Finder's **Get Info → Open with →
+Change All…**.
 
-Check rendering without a window:
-`build/Leaf.app/Contents/MacOS/Leaf --snapshot file.md out.png light|dark`
+## How to use it
 
-## Layout
+1. Open a `.md` file: double-click it in Finder, drag it onto the Dock icon, or use
+   **File → Open** (⌘O). Launched on its own, Leaf shows the Open panel.
+2. Click into any line to edit it. Markdown symbols (`#`, `**`, link addresses) show on
+   that line and hide again when you move away.
+3. Press **⌘S** to save. A dot next to the filename means there are unsaved changes;
+   closing the window or quitting asks before discarding them.
 
-- `Sources/Leaf/LeafApp.swift`: menus, windows, open/quit handling
-- `Sources/Leaf/MarkdownWebView.swift`: web view bridge, saving, file watching
-- `Sources/Leaf/ReaderView.swift`, `Theme.swift`: window chrome and Paper/Night
-- `editor-src/main.js`: the in-place editor (live-preview decorations)
-- `Resources/web/reader.css`: both themes
+| Shortcut | Action |
+|----------|--------|
+| ⌘S | Save |
+| ⌘Z / ⇧⌘Z | Undo / redo |
+| ⌘F | Find and replace |
+| ⌘B / ⌘I | Bold / italic |
+| ⇧⌘D | Switch between Paper and Night |
+| Pinch on the trackpad | Zoom |
+
+Click a checkbox to tick it. Click a link to open it (⌘-click while you're editing
+that line). Links to other `.md` files open in Leaf.
+
+Paper and Night follow the system appearance. The moon/sun button (or ⇧⌘D) overrides
+it until macOS next switches between light and dark.
+
+## How it works
+
+```mermaid
+flowchart LR
+    File[".md file on disk"] -->|read, watch| Swift["Swift app<br/>windows, menus, saving"]
+    Swift -->|text, theme| Page["WebKit page<br/>CodeMirror editor"]
+    Page -->|unsaved state, link clicks| Swift
+    Swift -->|"⌘S: atomic write"| File
+```
+
+Leaf is a SwiftUI and AppKit app. Each file gets a plain `NSWindow` holding a
+system WebKit view, which runs a [CodeMirror 6](https://codemirror.net) editor bundled
+into the app. Nothing is downloaded at runtime.
+
+A few decisions shape how it behaves:
+
+- **The text is the only source of truth.** Rendering is done with editor decorations
+  that hide Markdown symbols and style what's around them. The document is never
+  converted to another format and back, so files keep their exact bytes.
+- **Only ⌘S writes the file.** Leaf deliberately doesn't use `NSDocument`, whose
+  autosave and conflict dialogs would write or prompt on their own. Saves are atomic.
+- **Live reload respects your edits.** A file watcher handles editors that save by
+  replacing the file. Changes on disk are applied as a minimal edit, so your scroll
+  position stays put, and they're skipped while you have unsaved changes.
+- **Documents can't run code.** A content security policy blocks scripts embedded in
+  Markdown and any network requests from the page. Remote images (such as README
+  badges) still load.
+
+## Develop
+
+```sh
+./build.sh                               # build/Leaf.app
+cd editor-src && npm install && npm run build   # after editing editor-src/main.js
+swift scripts/make-icon.swift            # regenerate the icon
+```
+
+`build.sh` uses SwiftPM, wraps the binary into an app bundle and signs it ad hoc.
+The editor needs Node.js only when you change `editor-src/`; the built
+`Resources/web/editor.js` is committed.
+
+To check rendering without opening a window, render a file to PNG:
+
+```sh
+build/Leaf.app/Contents/MacOS/Leaf --snapshot docs/sample.md /tmp/sample.png light
+```
+
+There is no automated test suite yet; changes are checked with snapshots and by hand.
+
+| Path | What's there |
+|------|--------------|
+| `Sources/Leaf/LeafApp.swift` | Menus, windows, opening files, quit check |
+| `Sources/Leaf/MarkdownWebView.swift` | WebKit bridge, saving, file watching |
+| `Sources/Leaf/ReaderView.swift`, `Theme.swift` | Window chrome, Paper / Night switching |
+| `editor-src/main.js` | The in-place editor (live-preview decorations) |
+| `Resources/web/reader.css` | Both themes |
+
+## Limitations
+
+- **macOS only**, version 15 or later. There's no prebuilt download or notarized
+  release; you build it yourself.
+- **Saving can overwrite outside changes.** If another tool changes a file while you
+  have unsaved edits, ⌘S keeps your version. Leaf doesn't merge or warn yet.
+- **The live preview covers common Markdown and GitHub extensions:** headings,
+  emphasis, links, images, lists, task lists, quotes, tables, code blocks. Raw HTML
+  is shown as text, and footnotes and math aren't rendered.
+- **Files are read and written as UTF-8.**
+
+## Credits
+
+The editor is built on [CodeMirror](https://codemirror.net) and
+[Lezer](https://lezer.codemirror.net); tables are rendered with
+[marked](https://marked.js.org). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
