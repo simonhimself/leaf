@@ -1,0 +1,15 @@
+<!doctype html>
+<html data-theme="light">
+<head>
+<meta charset="utf-8">
+<!-- Markdown files can contain raw HTML. This policy stops any script inside a document from
+     running and stops the page from sending data anywhere (connect-src 'none'); only our own
+     bundled files run. Remote images (README badges) are still allowed. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file: data: https: http:; media-src file: https:; font-src file:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'">
+<link rel="stylesheet" href="reader.css">
+<script src="marked.umd.js"></script>
+<script src="highlight.min.js"></script>
+<script src="reader.js"></script>
+</head>
+<body><main id="doc" class="col"></main></body>
+</html>
