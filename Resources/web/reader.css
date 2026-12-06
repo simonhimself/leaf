@@ -13,7 +13,7 @@ html {
   --inline-bg: #efece5; --inline-fg: #5a4a3c;
   --box: #b8b0a2; --caret: #a2574a;
   --body: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
-  --size: 17.5px; --lh: 1.66;
+  --size: clamp(16px, 1.2vw + 8px, 23px); --lh: 1.66;
   --c-kw: #a2574a; --c-str: #5e7d4a; --c-num: #9a6a1e; --c-com: #a29d92;
   --c-fn: #3f6a8a; --c-type: #7a5a92; --c-attr: #8a6d3b;
 }
@@ -26,7 +26,7 @@ html[data-theme="dark"] {
   --inline-bg: rgba(255, 255, 255, .055); --inline-fg: #e2c08d;
   --box: #52525b; --caret: #9d90f8;
   --body: -apple-system, system-ui, sans-serif;
-  --size: 15.5px; --lh: 1.72;
+  --size: clamp(14.5px, 1vw + 7.7px, 20px); --lh: 1.72;
   --c-kw: #c792ea; --c-str: #a5d6a7; --c-num: #f5b76c; --c-com: #5c5f6b;
   --c-fn: #82aaff; --c-type: #ffcb6b; --c-attr: #89ddff;
 }
@@ -35,7 +35,12 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); }
 body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 /* Fade only when switching theme later, never on first paint (html.ready is set by the editor). */
 html.ready, html.ready body { transition: background-color .25s ease, color .25s ease; }
-.col { max-width: 660px; margin: 0 auto; padding: 0 48px; }
+.col {
+  /* Grows with the window: text size scales (see --size), the column is measured in em so
+     lines stay a comfortable reading length, and the side margins breathe on wide windows. */
+  font-size: var(--size);
+  max-width: 38em; margin: 0 auto; padding: 0 clamp(24px, 6vw, 96px);
+}
 ::selection { background: var(--sel); }
 .mono, .md-mono, .md-codeblock, .md-code, .md-codeinfo, .md-frontmatter, .md-table-src, .md-html, kbd, pre, code {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -88,25 +93,25 @@ html[data-theme="light"] .md-quote { font-style: italic; }
 .md-listmark { color: var(--muted); }
 .md-check {
   appearance: none; -webkit-appearance: none; margin: 0 .55em 0 0; vertical-align: -.12em; cursor: pointer;
-  width: 14px; height: 14px; border: 1.5px solid var(--box); border-radius: 4px;
+  width: .8em; height: .8em; border: 1.5px solid var(--box); border-radius: .23em;
 }
 .md-check:checked {
-  background: var(--accent) center/10px no-repeat; border-color: var(--accent);
+  background: var(--accent) center/72% no-repeat; border-color: var(--accent);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2 4-4.4' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .md-hr { display: inline-block; width: 100%; height: 1px; background: var(--rule); vertical-align: middle; }
 .md-img { display: block; max-width: 100%; border-radius: 6px; margin: .3em 0; }
 
-.md-codeblock { font-size: 12.8px; line-height: 1.6; background: var(--code-bg); color: var(--code-fg); }
+.md-codeblock { font-size: .74em; line-height: 1.6; background: var(--code-bg); color: var(--code-fg); }
 .md-code-first { border-radius: 10px 10px 0 0; }
 .md-code-last { border-radius: 0 0 10px 10px; }
 .cm-editor .cm-line.md-code-first { padding-top: 10px !important; }
 .cm-editor .cm-line.md-code-last { padding-bottom: 10px !important; }
 .md-code-first.md-code-last { border-radius: 10px; }
-.md-fence { font-size: 10.5px; line-height: 1.4; }
+.md-fence { font-size: .6em; line-height: 1.4; }
 .md-codeinfo { color: var(--muted); letter-spacing: .02em; }
-.md-frontmatter { font-size: 12px; color: var(--muted); line-height: 1.55; }
-.md-table-src { font-size: 13px; }
+.md-frontmatter { font-size: .7em; color: var(--muted); line-height: 1.55; }
+.md-table-src { font-size: .75em; }
 
 .tok-kw { color: var(--c-kw); } .tok-str { color: var(--c-str); } .tok-num { color: var(--c-num); }
 .tok-com { color: var(--c-com); font-style: italic; } .tok-fn { color: var(--c-fn); }

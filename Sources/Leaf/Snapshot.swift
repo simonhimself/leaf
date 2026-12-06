@@ -13,7 +13,8 @@ enum Snapshot {
             let url = URL(fileURLWithPath: input)
             let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
             let coordinator = WebCoordinator(text: text, fileURL: url, dark: dark, watch: false)
-            let window = NSWindow(contentRect: NSRect(x: -20000, y: 0, width: 780, height: 1100),
+            let width = Double(ProcessInfo.processInfo.environment["LEAF_SNAPSHOT_WIDTH"] ?? "") ?? 780
+            let window = NSWindow(contentRect: NSRect(x: -20000, y: 0, width: width, height: 1100),
                                   styleMask: [.borderless], backing: .buffered, defer: false)
             window.backgroundColor = dark ? NSColor(red: 0x16 / 255, green: 0x17 / 255, blue: 0x1B / 255, alpha: 1)
                                           : NSColor(red: 0xFB / 255, green: 0xFA / 255, blue: 0xF7 / 255, alpha: 1)
