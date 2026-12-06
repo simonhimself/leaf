@@ -97,6 +97,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { Library.shared.selectAdjacent(mods.contains(.shift) ? -1 : 1) }
             return nil
         }
+        // Files given on the command line (`Leaf.app/Contents/MacOS/Leaf a.md b.md`).
+        for arg in CommandLine.arguments.dropFirst() where !arg.hasPrefix("-") {
+            let url = URL(fileURLWithPath: arg)
+            if FileManager.default.fileExists(atPath: url.path) { Library.shared.open(url) }
+        }
         // Launched without a file (e.g. from the Dock): offer the Open panel.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             if Library.shared.isEmpty { Library.shared.showOpenPanel() }
