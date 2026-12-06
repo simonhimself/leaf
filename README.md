@@ -1,9 +1,19 @@
-<img src="docs/assets/icon.png" alt="Leaf app icon: a smiling green leaf on a paper-coloured tile" width="96" align="right">
+<p align="center">
+  <img src="docs/assets/icon.png" alt="Leaf app icon: a smiling green leaf on a paper-coloured tile" width="128">
+</p>
 
-# Leaf
+<h1 align="center">Leaf</h1>
 
-**A small, fast Markdown editor for macOS.** Files open looking like a finished page;
-click into a line to edit it, and the Markdown appears only there.
+<p align="center">
+  <b>A small, fast Markdown editor for macOS.</b><br>
+  Files open looking like a finished page; click into a line to edit it,<br>
+  and the Markdown appears only there.
+</p>
+
+<p align="center">
+  <a href="https://github.com/simonhimself/leaf/releases/latest"><b>Download Leaf for Mac →</b></a><br>
+  <sub>macOS 15 or later · Apple silicon and Intel · free and open source (MIT)</sub>
+</p>
 
 ![Leaf in its light Paper theme, showing a rendered note with headings, a quote, a checklist, a table and a code block](docs/assets/paper.png)
 
@@ -11,8 +21,6 @@ click into a line to edit it, and the Markdown appears only there.
 
 *Real screenshots of Leaf with the bundled [`docs/sample.md`](docs/sample.md). Top: Paper.
 Bottom: Night, with the cursor in the first paragraph.*
-
-**[Download Leaf for Mac →](https://github.com/simonhimself/leaf/releases/latest)** (macOS 15 or later, Apple silicon and Intel)
 
 ## Read and edit Markdown without opening an IDE
 
