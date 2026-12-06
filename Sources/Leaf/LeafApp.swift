@@ -180,6 +180,8 @@ final class DocumentWindow: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 420, height: 300)
+        // While resizing, the web view can lag a frame; paint the gap in the theme colour, not black.
+        window.backgroundColor = Palette.nsColor
         window.tabbingMode = .preferred
         window.contentView = NSHostingView(rootView: ReaderView(initialText: text, fileURL: url, model: model))
         window.delegate = self

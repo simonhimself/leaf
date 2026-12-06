@@ -70,6 +70,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
         webView = WKWebView(frame: .zero, configuration: config)
         webView.setValue(false, forKey: "drawsBackground") // no white flash; SwiftUI paints behind
         webView.allowsMagnification = true
+        webView.underPageBackgroundColor = Palette.nsColor // overscroll / resize gaps
         WebCoordinator.disableSmartSubstitutions(webView)
         super.init()
         config.userContentController.add(WeakMessageHandler(self), name: "leaf")

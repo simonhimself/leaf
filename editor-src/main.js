@@ -236,16 +236,27 @@ function buildDecorations(state) {
           const list = item && item.parent;
           const next = node.node.nextSibling;
           const isTask = next && next.name === 'Task';
+          const line = doc.lineAt(from);
+          // Hanging indent: wrapped lines of an item line up with its text, not the bullet.
+          let depth = 0;
+          for (let p = list; p; p = p.parent) if (p.name === 'BulletList' || p.name === 'OrderedList') depth++;
+          add(line.from, line.from, Decoration.line({
+            class: 'md-li' + (isTask ? ' md-li-task' : ''),
+            attributes: { style: `--depth:${depth - 1}` },
+          }));
           if (active(from, to)) { add(from, to, Decoration.mark({ class: 'md-listmark' })); return; }
-          if (isTask) hideMark(from, to);
-          else if (list && list.name === 'BulletList') add(from, to, Decoration.replace({ widget: new BulletWidget() }));
-          else add(from, to, Decoration.mark({ class: 'md-listmark' }));
+          if (from > line.from) add(line.from, from, hide); // leading indentation; padding does it instead
+          if (isTask) { hideMark(from, to); return; }
+          const after = to < line.to && doc.sliceString(to, to + 1) === ' ' ? to + 1 : to;
+          if (list && list.name === 'BulletList') add(from, after, Decoration.replace({ widget: new BulletWidget() }));
+          else { add(from, to, Decoration.mark({ class: 'md-listmark md-olmark' })); if (after > to) add(to, after, hide); }
           return;
         }
         case 'TaskMarker': {
           const checked = /x/i.test(doc.sliceString(from, to));
           if (!active(from, to)) {
-            add(from, to, Decoration.replace({ widget: new CheckboxWidget(checked, from) }));
+            const end = to < doc.lineAt(to).to && doc.sliceString(to, to + 1) === ' ' ? to + 1 : to;
+            add(from, end, Decoration.replace({ widget: new CheckboxWidget(checked, from) }));
           }
           if (checked) {
             const line = doc.lineAt(from);

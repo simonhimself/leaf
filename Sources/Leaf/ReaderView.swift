@@ -4,6 +4,13 @@ import SwiftUI
 enum Palette {
     static let paper = Color(red: 0xFB / 255, green: 0xFA / 255, blue: 0xF7 / 255)
     static let night = Color(red: 0x16 / 255, green: 0x17 / 255, blue: 0x1B / 255)
+
+    /// Paper or Night, following the window's current appearance.
+    static let nsColor = NSColor(name: "LeafBackground") { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x16 / 255, green: 0x17 / 255, blue: 0x1B / 255, alpha: 1)
+            : NSColor(srgbRed: 0xFB / 255, green: 0xFA / 255, blue: 0xF7 / 255, alpha: 1)
+    }
 }
 
 struct ReaderView: View {
