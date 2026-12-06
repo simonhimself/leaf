@@ -39,6 +39,7 @@ struct LibraryView: View {
                 if let doc = library.selected {
                     EditorView(coordinator: doc.coordinator, dark: dark)
                         .id(doc.id) // swap in that file's own web view; each keeps its state
+                        .transition(.identity) // swap instantly; a cross-fade flashes grey
                 } else {
                     Spacer()
                 }
@@ -47,7 +48,12 @@ struct LibraryView: View {
         }
         .ignoresSafeArea(edges: .top)
         .animation(.easeInOut(duration: 0.22), value: library.docs.count > 1)
-        .animation(.easeInOut(duration: 0.25), value: dark)
+        // Theme changes are instant, like other Mac apps (a fade passes through grey).
+        // Every open file gets the new theme now, not only the visible one, so switching
+        // files later never shows a stale theme.
+        .onChange(of: dark) { _, isDark in
+            library.docs.forEach { $0.coordinator.setDark(isDark) }
+        }
     }
 }
 

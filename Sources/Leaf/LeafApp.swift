@@ -194,7 +194,10 @@ final class Library {
     }
 
     func select(_ doc: OpenDoc) {
-        selectedID = doc.id
+        doc.coordinator.setDark(Theme.shared.isDark) // in case it missed a theme change
+        var t = Transaction()
+        t.disablesAnimations = true // switching files is instant
+        withTransaction(t) { selectedID = doc.id }
         window?.window.title = doc.url.lastPathComponent // Window menu, Mission Control
     }
 

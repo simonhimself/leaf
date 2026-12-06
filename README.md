@@ -104,7 +104,6 @@ A few decisions shape how it behaves:
 ```sh
 ./build.sh                               # build/Leaf.app
 cd editor-src && npm install && npm run build   # after editing editor-src/main.js
-swift scripts/make-icon.swift            # regenerate the icon
 ```
 
 `build.sh` uses SwiftPM, wraps the binary into an app bundle and signs it ad hoc.

@@ -33,8 +33,7 @@ html[data-theme="dark"] {
 
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
 body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-/* Fade only when switching theme later, never on first paint (html.ready is set by the editor). */
-html.ready, html.ready body { transition: background-color .25s ease, color .25s ease; }
+/* No colour transitions: theme switches are instant, like other Mac apps. */
 .col {
   /* Fixed text size, like other Mac apps (⌘+ / ⌘– change it). The column has a fixed
      width (same in Paper and Night, about 70 characters); wider windows just get more margin. */
