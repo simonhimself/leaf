@@ -261,7 +261,15 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
         // While resizing, the web view can lag a frame; paint the gap in the theme colour, not black.
         window.backgroundColor = Palette.nsColor
         window.tabbingMode = .disallowed // files go in the sidebar, not macOS tabs
-        window.contentView = NSHostingView(rootView: LibraryView(library: library))
+        // A plain layer-backed view in the theme colour sits behind the SwiftUI content.
+        // During a live resize the window server shows this colour immediately for newly
+        // exposed areas, instead of black, while SwiftUI and WebKit catch up.
+        let backing = BackingView()
+        let host = NSHostingView(rootView: LibraryView(library: library))
+        host.frame = backing.bounds
+        host.autoresizingMask = [.width, .height]
+        backing.addSubview(host)
+        window.contentView = backing
         window.delegate = self
         window.setFrameAutosaveName("LeafMainWindow")
         if !window.setFrameUsingName("LeafMainWindow") { window.center() }
@@ -276,6 +284,30 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         library.windowClosed()
+    }
+}
+
+/// Paints the Paper / Night background with a CALayer (see LibraryWindow).
+final class BackingView: NSView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColor()
+    }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateColor()
+    }
+    private func updateColor() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = Palette.nsColor.cgColor
+        }
     }
 }
 

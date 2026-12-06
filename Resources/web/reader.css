@@ -122,9 +122,14 @@ html[data-theme="light"] .md-quote { font-style: italic; }
 .tok-com { color: var(--c-com); font-style: italic; } .tok-fn { color: var(--c-fn); }
 .tok-type { color: var(--c-type); } .tok-attr { color: var(--c-attr); }
 
-/* ---- Rendered tables (widget) ---- */
-.table { overflow-x: auto; cursor: text; margin: .2em 0; }
+/* ---- Rendered tables (widget) ----
+   Tables stay inside the text column, like Obsidian and Notion. Words wrap only at spaces
+   (CodeMirror's line wrapping would otherwise split them mid-word: "bounc / er-sketch");
+   a table that still doesn't fit scrolls sideways. */
+.table { overflow-x: auto; cursor: text; margin: .2em 0; white-space: normal; }
+.table, .table * { word-break: normal !important; overflow-wrap: normal !important; hyphens: manual; }
 table { border-collapse: collapse; font-size: .88em; min-width: 60%; }
+td:first-child, th { white-space: nowrap; }
 th, td { text-align: left; padding: .45em .9em .45em 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; font-family: -apple-system, system-ui, sans-serif; font-size: .92em; }
 tr:last-child td { border-bottom: 0; }
