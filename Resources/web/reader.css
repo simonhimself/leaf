@@ -1,111 +1,142 @@
 /* Two looks, switched by <html data-theme>:
    light = Paper (serif, warm paper)   dark = Night (sans, violet accents)
-   --bg values must match Palette in ReaderView.swift. */
+   --bg values must match Palette in ReaderView.swift.
+   The page is a CodeMirror editor; md-* classes come from the live-preview decorations
+   in editor-src/main.js. */
 
 html {
   color-scheme: light;
-  --bg: #fbfaf7; --fg: #2b2a27; --head: #1d1c19; --muted: #8a877f;
+  --bg: #fbfaf7; --fg: #2b2a27; --head: #1d1c19; --muted: #8a877f; --faint: #b9b4aa;
   --accent: #a2574a; --link: #8f4b3e; --link-line: rgba(143, 75, 62, .3);
-  --rule: #e7e2d8; --quote: #c9b89a; --sel: rgba(201, 184, 154, .38);
-  --code-bg: #f1eee8; --code-fg: #3d3a35; --code-border: transparent;
+  --rule: #e7e2d8; --quote: #c9b89a; --sel: rgba(201, 184, 154, .42);
+  --code-bg: #f1eee8; --code-fg: #3d3a35;
   --inline-bg: #efece5; --inline-fg: #5a4a3c;
-  --box: #b8b0a2; --check-fg: #fbfaf7;
+  --box: #b8b0a2; --caret: #a2574a;
   --body: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
-  --heads: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
   --size: 17.5px; --lh: 1.66;
-  /* code colours */
   --c-kw: #a2574a; --c-str: #5e7d4a; --c-num: #9a6a1e; --c-com: #a29d92;
   --c-fn: #3f6a8a; --c-type: #7a5a92; --c-attr: #8a6d3b;
 }
 html[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #16171b; --fg: #d4d4d8; --head: #fafafa; --muted: #6b6b75;
+  --bg: #16171b; --fg: #d4d4d8; --head: #fafafa; --muted: #6b6b75; --faint: #4a4a53;
   --accent: #7c6cf0; --link: #9d90f8; --link-line: rgba(139, 124, 246, .38);
-  --rule: #2a2b33; --quote: #7c6cf0; --sel: rgba(124, 108, 240, .35);
-  --code-bg: #1d1e24; --code-fg: #d4d4d8; --code-border: #2a2b33;
+  --rule: #2a2b33; --quote: #7c6cf0; --sel: rgba(124, 108, 240, .38);
+  --code-bg: #1d1e24; --code-fg: #d4d4d8;
   --inline-bg: rgba(255, 255, 255, .055); --inline-fg: #e2c08d;
-  --box: #52525b; --check-fg: #16171b;
+  --box: #52525b; --caret: #9d90f8;
   --body: -apple-system, system-ui, sans-serif;
-  --heads: -apple-system, system-ui, sans-serif;
   --size: 15.5px; --lh: 1.72;
   --c-kw: #c792ea; --c-str: #a5d6a7; --c-num: #f5b76c; --c-com: #5c5f6b;
   --c-fn: #82aaff; --c-type: #ffcb6b; --c-attr: #89ddff;
 }
 
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
-body {
-  font: var(--size)/var(--lh) var(--body);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  padding: 14px 0 120px;
-}
-/* Fade only when switching theme later, never on first paint (html.ready is set by reader.js). */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+/* Fade only when switching theme later, never on first paint (html.ready is set by the editor). */
 html.ready, html.ready body { transition: background-color .25s ease, color .25s ease; }
-::selection { background: var(--sel); }
 .col { max-width: 660px; margin: 0 auto; padding: 0 48px; }
-#doc > :first-child { margin-top: 0; }
-
-/* Headings */
-h1, h2, h3, h4, h5, h6 { font-family: var(--heads); color: var(--head); line-height: 1.25; scroll-margin-top: 24px; }
-h1 { font-size: 1.85em; font-weight: 650; letter-spacing: -.015em; margin: 0 0 .6em; }
-h2 { font-size: 1.3em;  font-weight: 620; margin: 1.9em 0 .5em; }
-h3 { font-size: 1.08em; font-weight: 620; margin: 1.6em 0 .4em; }
-h4, h5, h6 { font-size: 1em; font-weight: 620; margin: 1.4em 0 .3em; }
-h6 { color: var(--muted); }
-html[data-theme="dark"] h1 { letter-spacing: -.025em; }
-html[data-theme="dark"] h2::before {
-  content: "## "; color: var(--accent);
-  font: 500 .78em ui-monospace, "SF Mono", Menlo, monospace; vertical-align: .08em;
+::selection { background: var(--sel); }
+.mono, .md-mono, .md-codeblock, .md-code, .md-codeinfo, .md-frontmatter, .md-table-src, .md-html, kbd, pre, code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
-p, ul, ol, blockquote, pre, .table, dl { margin: 0 0 1em; }
-strong { color: var(--head); font-weight: 650; }
-a { color: var(--link); text-decoration: none; border-bottom: 1px solid var(--link-line); transition: border-color .15s; }
-a:hover { border-bottom-color: var(--link); }
-hr { border: 0; height: 1px; background: var(--rule); margin: 2.2em 0; }
-img { max-width: 100%; border-radius: 6px; }
-a:has(> img) { border: 0; }
+/* ---- CodeMirror shell: grows with the text; the window scrolls ----
+   CodeMirror injects its own base styles after this file, so the overrides below
+   need !important to win. */
+.cm-editor { background: transparent; color: var(--fg); }
+.cm-editor.cm-focused { outline: none !important; }
+.cm-editor .cm-scroller {
+  font-family: var(--body) !important; font-size: var(--size) !important; line-height: var(--lh) !important;
+  overflow: visible !important;
+}
+.cm-editor .cm-content { padding: 14px 0 45vh !important; caret-color: var(--caret); }
+.cm-editor .cm-line { padding: 0 !important; }
+.cm-editor .cm-line.md-codeblock { padding: 0 16px !important; }
+.cm-editor .cm-cursor { border-left: 2px solid var(--caret) !important; }
+.cm-editor .cm-selectionBackground, .cm-editor.cm-focused .cm-selectionBackground { background: var(--sel) !important; }
+.cm-content ::selection { background: var(--sel); }
 
-/* Lists and task lists */
-ul, ol { padding-left: 1.4em; }
-li { margin: .2em 0; }
-li::marker { color: var(--muted); }
-li.task { list-style: none; margin-left: -1.4em; }
-li.task > input {
-  appearance: none; -webkit-appearance: none; margin: 0 .55em 0 0; vertical-align: -.12em;
+/* ---- Headings ---- */
+.md-h { color: var(--head); line-height: 1.28; }
+.md-h1 { font-size: 1.85em; font-weight: 650; letter-spacing: -.015em; padding: .1em 0 .2em; }
+.md-h2 { font-size: 1.3em;  font-weight: 620; padding: .7em 0 .1em; }
+.md-h3 { font-size: 1.08em; font-weight: 620; padding: .5em 0 0; }
+.md-h4, .md-h5, .md-h6 { font-weight: 620; padding: .4em 0 0; }
+.md-h6 { color: var(--muted); }
+.md-heading { color: var(--head); }
+.md-setext-rule { font-size: .6em; color: var(--faint); }
+html[data-theme="dark"] .md-h1 { letter-spacing: -.025em; }
+
+/* ---- Inline ---- */
+.md-strong { font-weight: 650; color: var(--head); }
+.md-em { font-style: italic; }
+.md-strike, .md-done { text-decoration: line-through; color: var(--muted); }
+.md-mark { color: var(--faint); }
+.md-code { font-size: .8em; background: var(--inline-bg); color: var(--inline-fg); padding: .14em .4em; border-radius: 5px; }
+.md-link, .md-link .md-url { color: var(--link); border-bottom: 1px solid var(--link-line); cursor: pointer; }
+.md-link-raw { border-bottom: 0; }
+.md-url { color: var(--muted); }
+.md-html { color: var(--muted); font-size: .85em; }
+
+/* ---- Blocks ---- */
+.md-blank { line-height: .9; font-size: .8em; }
+.cm-editor .cm-line.md-quote { padding-left: 1.1em !important; }
+.md-quote { border-left: 2px solid var(--quote); color: var(--muted); }
+html[data-theme="light"] .md-quote { font-style: italic; }
+.md-bullet { color: var(--muted); display: inline-block; width: 1.1em; transform: scale(1.35); transform-origin: 35% 55%; }
+.md-listmark { color: var(--muted); }
+.md-check {
+  appearance: none; -webkit-appearance: none; margin: 0 .55em 0 0; vertical-align: -.12em; cursor: pointer;
   width: 14px; height: 14px; border: 1.5px solid var(--box); border-radius: 4px;
 }
-li.task > input:checked {
+.md-check:checked {
   background: var(--accent) center/10px no-repeat; border-color: var(--accent);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2 4-4.4' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
+.md-hr { display: inline-block; width: 100%; height: 1px; background: var(--rule); vertical-align: middle; }
+.md-img { display: block; max-width: 100%; border-radius: 6px; margin: .3em 0; }
 
-/* Quotes */
-blockquote { padding: .1em 0 .1em 1.1em; border-left: 2px solid var(--quote); color: var(--muted); }
-html[data-theme="light"] blockquote { font-style: italic; }
-blockquote > :last-child { margin-bottom: 0; }
+.md-codeblock { font-size: 12.8px; line-height: 1.6; background: var(--code-bg); color: var(--code-fg); }
+.md-code-first { border-radius: 10px 10px 0 0; }
+.md-code-last { border-radius: 0 0 10px 10px; }
+.cm-editor .cm-line.md-code-first { padding-top: 10px !important; }
+.cm-editor .cm-line.md-code-last { padding-bottom: 10px !important; }
+.md-code-first.md-code-last { border-radius: 10px; }
+.md-fence { font-size: 10.5px; line-height: 1.4; }
+.md-codeinfo { color: var(--muted); letter-spacing: .02em; }
+.md-frontmatter { font-size: 12px; color: var(--muted); line-height: 1.55; }
+.md-table-src { font-size: 13px; }
 
-/* Code */
-code, pre, kbd { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
-:not(pre) > code { font-size: .8em; background: var(--inline-bg); color: var(--inline-fg); padding: .14em .4em; border-radius: 5px; }
-pre {
-  font-size: 12.8px; line-height: 1.6; background: var(--code-bg); color: var(--code-fg);
-  border: .5px solid var(--code-border); border-radius: 10px; padding: 14px 16px; overflow-x: auto;
-}
-pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
-kbd { font-size: .78em; padding: .1em .45em; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5px; }
+.tok-kw { color: var(--c-kw); } .tok-str { color: var(--c-str); } .tok-num { color: var(--c-num); }
+.tok-com { color: var(--c-com); font-style: italic; } .tok-fn { color: var(--c-fn); }
+.tok-type { color: var(--c-type); } .tok-attr { color: var(--c-attr); }
 
-.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-meta .hljs-keyword { color: var(--c-kw); }
-.hljs-string, .hljs-regexp, .hljs-addition, .hljs-symbol { color: var(--c-str); }
-.hljs-number, .hljs-variable.constant_ { color: var(--c-num); }
-.hljs-comment, .hljs-quote, .hljs-deletion { color: var(--c-com); font-style: italic; }
-.hljs-title, .hljs-title.function_, .hljs-section { color: var(--c-fn); }
-.hljs-type, .hljs-built_in, .hljs-title.class_ { color: var(--c-type); }
-.hljs-attr, .hljs-attribute, .hljs-property, .hljs-name, .hljs-meta { color: var(--c-attr); }
-
-/* Tables (wrapped in .table so wide ones scroll sideways) */
-.table { overflow-x: auto; }
+/* ---- Rendered tables (widget) ---- */
+.table { overflow-x: auto; cursor: text; margin: .2em 0; }
 table { border-collapse: collapse; font-size: .88em; min-width: 60%; }
 th, td { text-align: left; padding: .45em .9em .45em 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; font-family: -apple-system, system-ui, sans-serif; font-size: .92em; }
 tr:last-child td { border-bottom: 0; }
+.table code { font-size: .85em; background: var(--inline-bg); color: var(--inline-fg); padding: .1em .35em; border-radius: 4px; }
+.table a { color: var(--link); text-decoration: none; }
+
+/* ---- Find bar (⌘F) ---- */
+.cm-panels { background: var(--bg) !important; color: var(--fg); border: 0 !important; position: sticky; }
+.cm-panels-top { border-bottom: 1px solid var(--rule) !important; }
+.cm-search { font: 12.5px -apple-system, system-ui, sans-serif; padding: 8px 0 !important; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cm-search br { display: none; }
+.cm-search input[type=text], .cm-textfield {
+  font: inherit; background: var(--code-bg); color: var(--fg); border: 1px solid var(--rule) !important;
+  border-radius: 6px; padding: 3px 8px; outline: none;
+}
+.cm-search input[type=text]:focus { border-color: var(--accent) !important; }
+.cm-search label { color: var(--muted); font-size: 12px; display: inline-flex; gap: 3px; align-items: center; }
+.cm-button {
+  font: inherit; background: none !important; color: var(--fg); border: 1px solid var(--rule) !important;
+  border-radius: 6px; padding: 2px 8px; background-image: none !important;
+}
+.cm-button:hover { border-color: var(--muted) !important; }
+.cm-search button[name=close] { margin-left: auto; color: var(--muted); background: none; border: 0; font-size: 16px; cursor: pointer; }
+.cm-searchMatch { background: rgba(245, 183, 108, .35); border-radius: 2px; }
+.cm-searchMatch-selected { background: rgba(245, 183, 108, .7); }

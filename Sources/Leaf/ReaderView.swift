@@ -9,25 +9,27 @@ enum Palette {
 struct ReaderView: View {
     let initialText: String
     let fileURL: URL?
+    let model: EditorModel
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let dark = scheme == .dark
         VStack(spacing: 0) {
-            TitleStrip(title: fileURL?.lastPathComponent ?? "Untitled", dark: dark)
-            MarkdownWebView(initialText: initialText, fileURL: fileURL, dark: dark)
+            TitleStrip(title: fileURL?.lastPathComponent ?? "Untitled", dirty: model.dirty, dark: dark)
+            MarkdownWebView(initialText: initialText, fileURL: fileURL, dark: dark, model: model)
         }
         .background(dark ? Palette.night : Palette.paper)
         .ignoresSafeArea(edges: .top)
         .animation(.easeInOut(duration: 0.25), value: dark)
-        .onAppear { Theme.shared.start() }
     }
 }
 
-/// Replaces the hidden system title bar: filename centred next to the traffic lights,
-/// a faint night-mode button on the right, and the whole strip drags the window.
+/// Replaces the hidden system title bar: filename centred next to the traffic lights
+/// (with a dot while there are unsaved changes), a faint night-mode button on the right,
+/// and the whole strip drags the window.
 private struct TitleStrip: View {
     let title: String
+    let dirty: Bool
     let dark: Bool
     @State private var hovering = false
 
@@ -38,7 +40,7 @@ private struct TitleStrip: View {
                 .gesture(WindowDragGesture())
                 .onTapGesture(count: 2) { NSApp.keyWindow?.performZoom(nil) }
 
-            Text(title)
+            Text(dirty ? "\(title)  \u{2022}" : title)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(dark ? Color(white: 0.48) : Color(red: 0.54, green: 0.53, blue: 0.50))
                 .lineLimit(1)
