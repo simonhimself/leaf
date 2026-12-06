@@ -12,7 +12,7 @@ click into a line to edit it, and the Markdown appears only there.
 *Real screenshots of Leaf with the bundled [`docs/sample.md`](docs/sample.md). Top: Paper.
 Bottom: Night, with the cursor in the first paragraph.*
 
-**[Build and install it →](#install)** (macOS 15 or later; tested on Apple silicon)
+**[Download Leaf for Mac →](https://github.com/simonhimself/leaf/releases/latest)** (macOS 15 or later, Apple silicon and Intel)
 
 ## Read and edit Markdown without opening an IDE
 
@@ -26,8 +26,22 @@ Bottom: Night, with the cursor in the first paragraph.*
 
 ## Install
 
-Leaf is built from source. You need the Xcode Command Line Tools
-(`xcode-select --install`); the full Xcode app isn't required.
+### Download
+
+1. Download `Leaf-<version>.zip` from the
+   [latest release](https://github.com/simonhimself/leaf/releases/latest) and unzip it.
+2. Move `Leaf.app` to your Applications folder.
+3. Open it. Leaf isn't notarized by Apple, so the first time macOS says it can't
+   check the app. Click **Done**, then go to **System Settings → Privacy & Security**,
+   scroll down and click **Open Anyway** next to the message about Leaf.
+
+If you'd rather skip that step, you can clear the download flag in Terminal instead:
+`xattr -dr com.apple.quarantine /Applications/Leaf.app`.
+
+### Build from source
+
+You need the Xcode Command Line Tools (`xcode-select --install`); the full Xcode app
+isn't required.
 
 ```sh
 git clone https://github.com/simonhimself/leaf.git
@@ -103,6 +117,7 @@ A few decisions shape how it behaves:
 
 ```sh
 ./build.sh                               # build/Leaf.app
+./build.sh release                       # universal app, zipped for a GitHub release
 cd editor-src && npm install && npm run build   # after editing editor-src/main.js
 ```
 
@@ -128,8 +143,8 @@ There is no automated test suite yet; changes are checked with snapshots and by 
 
 ## Limitations
 
-- **macOS only**, version 15 or later. There's no prebuilt download or notarized
-  release; you build it yourself.
+- **macOS only**, version 15 or later. Releases aren't notarized by Apple, so the
+  first launch needs **Open Anyway** (see [Install](#install)).
 - **Saving can overwrite outside changes.** If another tool changes a file while you
   have unsaved edits, ⌘S keeps your version. Leaf doesn't merge or warn yet.
 - **The live preview covers common Markdown and GitHub extensions:** headings,
