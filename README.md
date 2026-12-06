@@ -17,8 +17,7 @@ Bottom: Night, with the cursor in the first paragraph.*
 ## Read and edit Markdown without opening an IDE
 
 - **Open instantly, read comfortably.** Double-click a `.md` file and it opens as a clean
-  page: serif Paper in light mode, a focused Night theme in dark mode, text that scales
-  with the window.
+  page: serif Paper in light mode and a focused Night theme in dark mode.
 - **Edit in place, without surprises.** Click any line to edit its Markdown. Leaf never
   rewrites or reformats your file: saving with ⌘S changes only what you typed, and
   macOS smart quotes and dashes are turned off so `---` and `"` stay as they are.
@@ -60,7 +59,7 @@ Change All…**.
 | ⌘F | Find and replace |
 | ⌘B / ⌘I | Bold / italic |
 | ⇧⌘D | Switch between Paper and Night |
-| Pinch on the trackpad | Zoom |
+| ⌘+ / ⌘– / ⌘0 | Bigger / smaller / actual text size |
 
 Open several files and they share one window, listed in a sidebar on the left
 (it appears once a second file is open). A dot in the sidebar marks unsaved changes.

@@ -69,6 +69,14 @@ struct LeafApp: App {
                     Divider()
                 }
                 CommandGroup(after: .toolbar) {
+                    Button("Actual Size") { TextSize.set(1) }
+                        .keyboardShortcut("0")
+                    // "=" is the ⌘+ key on Mac keyboards (works with or without Shift).
+                    Button("Bigger") { TextSize.step(1) }
+                        .keyboardShortcut("=")
+                    Button("Smaller") { TextSize.step(-1) }
+                        .keyboardShortcut("-")
+                    Divider()
                     Button("Toggle Markdown Source") { Library.shared.selected?.toggleSource() }
                         .keyboardShortcut("e")
                     Button("Toggle Night Mode") { Theme.shared.toggle() }
@@ -317,6 +325,29 @@ final class Recents {
     func clear() {
         NSDocumentController.shared.clearRecentDocuments(nil)
         urls = []
+    }
+}
+
+/// Text size (⌘+ / ⌘– / ⌘0), shared by all files and remembered between launches.
+/// It never changes with the window size.
+@MainActor
+enum TextSize {
+    private static let steps: [CGFloat] = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2]
+    private static let key = "TextZoom"
+
+    static var zoom: CGFloat {
+        let v = UserDefaults.standard.double(forKey: key)
+        return v > 0 ? v : 1
+    }
+
+    static func step(_ dir: Int) {
+        let i = steps.firstIndex { $0 >= zoom - 0.001 } ?? steps.count - 1
+        set(steps[max(0, min(steps.count - 1, i + dir))])
+    }
+
+    static func set(_ value: CGFloat) {
+        UserDefaults.standard.set(value, forKey: key)
+        Library.shared.docs.forEach { $0.coordinator.webView.pageZoom = value }
     }
 }
 

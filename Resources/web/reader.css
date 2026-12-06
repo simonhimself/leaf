@@ -13,7 +13,7 @@ html {
   --inline-bg: #efece5; --inline-fg: #5a4a3c;
   --box: #b8b0a2; --caret: #a2574a;
   --body: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
-  --size: clamp(16px, 1.2vw + 8px, 23px); --lh: 1.66;
+  --size: 17.5px; --lh: 1.66;
   --c-kw: #a2574a; --c-str: #5e7d4a; --c-num: #9a6a1e; --c-com: #a29d92;
   --c-fn: #3f6a8a; --c-type: #7a5a92; --c-attr: #8a6d3b;
 }
@@ -26,7 +26,7 @@ html[data-theme="dark"] {
   --inline-bg: rgba(255, 255, 255, .055); --inline-fg: #e2c08d;
   --box: #52525b; --caret: #9d90f8;
   --body: -apple-system, system-ui, sans-serif;
-  --size: clamp(14.5px, 1vw + 7.7px, 20px); --lh: 1.72;
+  --size: 15.5px; --lh: 1.72;
   --c-kw: #c792ea; --c-str: #a5d6a7; --c-num: #f5b76c; --c-com: #5c5f6b;
   --c-fn: #82aaff; --c-type: #ffcb6b; --c-attr: #89ddff;
 }
@@ -36,10 +36,10 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 /* Fade only when switching theme later, never on first paint (html.ready is set by the editor). */
 html.ready, html.ready body { transition: background-color .25s ease, color .25s ease; }
 .col {
-  /* Grows with the window: text size scales (see --size), the column is measured in em so
-     lines stay a comfortable reading length, and the side margins breathe on wide windows. */
+  /* Fixed text size, like other Mac apps (⌘+ / ⌘– change it). The column is measured in
+     em so lines stay a comfortable reading length; wider windows just get more margin. */
   font-size: var(--size);
-  max-width: 38em; margin: 0 auto; padding: 0 clamp(24px, 6vw, 96px);
+  max-width: 38em; margin: 0 auto; padding: 0 48px;
 }
 ::selection { background: var(--sel); }
 .mono, .md-mono, .md-codeblock, .md-code, .md-codeinfo, .md-frontmatter, .md-table-src, .md-html, kbd, pre, code {
