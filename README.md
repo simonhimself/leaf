@@ -53,11 +53,18 @@ Change All…**.
 | Shortcut | Action |
 |----------|--------|
 | ⌘S | Save |
+| ⌘E | Switch between the rendered page and plain Markdown |
+| ⌃Tab or ⇧⌘] / ⌃⇧Tab or ⇧⌘[ | Next / previous open file |
+| ⌘W | Close the current file |
 | ⌘Z / ⇧⌘Z | Undo / redo |
 | ⌘F | Find and replace |
 | ⌘B / ⌘I | Bold / italic |
 | ⇧⌘D | Switch between Paper and Night |
 | Pinch on the trackpad | Zoom |
+
+Open several files and they share one window, listed in a sidebar on the left
+(it appears once a second file is open). A dot in the sidebar marks unsaved changes.
+The `</>` button at the top right (⌘E) shows the whole file as plain Markdown.
 
 Click a checkbox to tick it. Click a link to open it (⌘-click while you're editing
 that line). Links to other `.md` files open in Leaf.
@@ -75,8 +82,8 @@ flowchart LR
     Swift -->|"⌘S: atomic write"| File
 ```
 
-Leaf is a SwiftUI and AppKit app. Each file gets a plain `NSWindow` holding a
-system WebKit view, which runs a [CodeMirror 6](https://codemirror.net) editor bundled
+Leaf is a SwiftUI and AppKit app. Open files share one plain `NSWindow`; each file
+keeps its own system WebKit view (so switching keeps scroll position and undo history), which runs a [CodeMirror 6](https://codemirror.net) editor bundled
 into the app. Nothing is downloaded at runtime.
 
 A few decisions shape how it behaves:
@@ -115,9 +122,9 @@ There is no automated test suite yet; changes are checked with snapshots and by 
 
 | Path | What's there |
 |------|--------------|
-| `Sources/Leaf/LeafApp.swift` | Menus, windows, opening files, quit check |
+| `Sources/Leaf/LeafApp.swift` | Menus, the window and its list of open files, quit check |
 | `Sources/Leaf/MarkdownWebView.swift` | WebKit bridge, saving, file watching |
-| `Sources/Leaf/ReaderView.swift`, `Theme.swift` | Window chrome, Paper / Night switching |
+| `Sources/Leaf/ReaderView.swift`, `Theme.swift` | Sidebar, title strip, Paper / Night switching |
 | `editor-src/main.js` | The in-place editor (live-preview decorations) |
 | `Resources/web/reader.css` | Both themes |
 

@@ -16,7 +16,7 @@ enum Main {
     }
 }
 
-/// SwiftUI provides the menus; windows are managed by `Windows` (plain NSWindows, no
+/// SwiftUI provides the menus; the window is managed by `Library` (a plain NSWindow, no
 /// NSDocument). That is deliberate: NSDocument autosaves and shows its own conflict
 /// dialogs, but Leaf only ever writes a file when you press ⌘S.
 struct LeafApp: App {
@@ -31,11 +31,11 @@ struct LeafApp: App {
                     Button("Make Leaf the Default Markdown App") { DefaultApp.makeDefault() }
                 }
                 CommandGroup(replacing: .newItem) {
-                    Button("Open\u{2026}") { Windows.shared.showOpenPanel() }
+                    Button("Open\u{2026}") { Library.shared.showOpenPanel() }
                         .keyboardShortcut("o")
                     Menu("Open Recent") {
                         ForEach(recents.urls, id: \.self) { url in
-                            Button(url.lastPathComponent) { Windows.shared.open(url) }
+                            Button(url.lastPathComponent) { Library.shared.open(url) }
                         }
                         if !recents.urls.isEmpty { Divider() }
                         Button("Clear Menu") { recents.clear() }
@@ -43,7 +43,7 @@ struct LeafApp: App {
                     }
                 }
                 CommandGroup(replacing: .saveItem) {
-                    Button("Close") { NSApp.keyWindow?.performClose(nil) }
+                    Button("Close File") { Library.shared.closeSelected() }
                         .keyboardShortcut("w")
                     Button("Save") { WebCoordinator.key?.save() }
                         .keyboardShortcut("s")
@@ -60,7 +60,17 @@ struct LeafApp: App {
                     Button("Find\u{2026}") { WebCoordinator.key?.run("find") }
                         .keyboardShortcut("f")
                 }
+                CommandGroup(before: .windowList) {
+                    // ⌃Tab / ⌃⇧Tab also work; see the key monitor in AppDelegate.
+                    Button("Next File") { Library.shared.selectAdjacent(1) }
+                        .keyboardShortcut("]", modifiers: [.command, .shift])
+                    Button("Previous File") { Library.shared.selectAdjacent(-1) }
+                        .keyboardShortcut("[", modifiers: [.command, .shift])
+                    Divider()
+                }
                 CommandGroup(after: .toolbar) {
+                    Button("Toggle Markdown Source") { Library.shared.selected?.toggleSource() }
+                        .keyboardShortcut("e")
                     Button("Toggle Night Mode") { Theme.shared.toggle() }
                         .keyboardShortcut("d", modifiers: [.command, .shift])
                 }
@@ -71,82 +81,94 @@ struct LeafApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.shared.start()
+        // ⌃Tab / ⌃⇧Tab switch files. The web view would swallow these before the menu sees
+        // them, so catch them here first.
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let mods = event.modifierFlags.intersection([.control, .shift, .command, .option])
+            guard event.keyCode == 48, mods == .control || mods == [.control, .shift] else { return event }
+            MainActor.assumeIsolated { Library.shared.selectAdjacent(mods.contains(.shift) ? -1 : 1) }
+            return nil
+        }
         // Launched without a file (e.g. from the Dock): offer the Open panel.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            if Windows.shared.isEmpty { Windows.shared.showOpenPanel() }
+            if Library.shared.isEmpty { Library.shared.showOpenPanel() }
         }
     }
 
     /// Finder double-click, `open file.md`, drag onto the Dock icon.
     func application(_ application: NSApplication, open urls: [URL]) {
-        urls.forEach { Windows.shared.open($0) }
+        urls.forEach { Library.shared.open($0) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { Windows.shared.showOpenPanel() }
+        if !hasVisibleWindows { Library.shared.showOpenPanel() }
         return true
     }
 
-    /// Asks before quitting when any window has unsaved changes.
+    /// Asks before quitting when any file has unsaved changes.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let unsaved = WebCoordinator.unsaved
         guard !unsaved.isEmpty else { return .terminateNow }
-        let alert = NSAlert()
-        alert.messageText = unsaved.count == 1
-            ? "You have unsaved changes in 1 file."
-            : "You have unsaved changes in \(unsaved.count) files."
-        alert.informativeText = "Save them before quitting?"
-        alert.addButton(withTitle: "Save All")
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Don't Save")
-        switch alert.runModal() {
-        case .alertFirstButtonReturn:
-            var remaining = unsaved.count, allOK = true
-            for c in unsaved {
-                c.save { ok in
-                    allOK = allOK && ok
-                    remaining -= 1
-                    if remaining == 0 { sender.reply(toApplicationShouldTerminate: allOK) }
-                }
-            }
-            return .terminateLater
-        case .alertThirdButtonReturn:
-            return .terminateNow
-        default:
-            return .terminateCancel
+        UnsavedPrompt.run(unsaved, action: "quitting", in: nil) { ok in
+            sender.reply(toApplicationShouldTerminate: ok)
         }
+        return .terminateLater
     }
 }
 
-// MARK: - Windows
+// MARK: - Window and open files
 
+/// One open file: its editor (kept alive while open, so switching is instant and
+/// keeps scroll position and undo history) and its unsaved-changes state.
 @MainActor
-final class Windows {
-    static let shared = Windows()
-    private var controllers: [DocumentWindow] = []
-    var isEmpty: Bool { controllers.isEmpty }
+final class OpenDoc: Identifiable {
+    let id = UUID()
+    let url: URL
+    let model = EditorModel()
+    let coordinator: WebCoordinator
+
+    /// Raw Markdown view (⌘E) instead of the rendered page.
+    func toggleSource() {
+        model.source.toggle()
+        coordinator.setSource(model.source)
+    }
+
+    init(url: URL, text: String) {
+        self.url = url
+        coordinator = WebCoordinator(text: text, fileURL: url, dark: Theme.shared.isDark, watch: true, model: model)
+    }
+}
+
+/// All open files live in one window; the sidebar appears once there are two or more.
+@MainActor @Observable
+final class Library {
+    static let shared = Library()
+    private(set) var docs: [OpenDoc] = []
+    private(set) var selectedID: OpenDoc.ID?
+    @ObservationIgnored private var window: LibraryWindow?
+
+    var selected: OpenDoc? { docs.first { $0.id == selectedID } }
+    var isEmpty: Bool { docs.isEmpty }
 
     func open(_ url: URL) {
         let url = url.standardizedFileURL
-        if let existing = controllers.first(where: { $0.url == url }) {
-            existing.window.makeKeyAndOrderFront(nil)
+        if let existing = docs.first(where: { $0.url == url }) {
+            select(existing)
+            showWindow()
             return
         }
         let text: String
         do {
-            let data = try Data(contentsOf: url)
-            text = String(decoding: data, as: UTF8.self)
+            text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
         } catch {
             NSAlert(error: error).runModal()
             return
         }
-        let controller = DocumentWindow(url: url, text: text, cascadeFrom: NSApp.keyWindow) { [weak self] closed in
-            self?.controllers.removeAll { $0 === closed }
-        }
-        controllers.append(controller)
+        let doc = OpenDoc(url: url, text: text)
+        docs.append(doc)
         Recents.shared.add(url)
-        controller.window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        select(doc)
+        showWindow()
     }
 
     func showOpenPanel() {
@@ -157,51 +179,127 @@ final class Windows {
         guard panel.runModal() == .OK else { return }
         panel.urls.forEach(open)
     }
+
+    func select(_ doc: OpenDoc) {
+        selectedID = doc.id
+        window?.window.title = doc.url.lastPathComponent // Window menu, Mission Control
+    }
+
+    /// ⌃Tab / ⌃⇧Tab: next or previous file in the sidebar.
+    func selectAdjacent(_ step: Int) {
+        guard docs.count > 1, let i = docs.firstIndex(where: { $0.id == selectedID }) else { return }
+        select(docs[(i + step + docs.count) % docs.count])
+    }
+
+    /// ⌘W or the sidebar's ×: close one file, asking first if it has unsaved changes.
+    func close(_ doc: OpenDoc) {
+        guard doc.model.dirty else { return remove(doc) }
+        select(doc) // show the file being asked about
+        doc.coordinator.confirmClose { [weak self] ok in
+            if ok { self?.remove(doc) }
+        }
+    }
+
+    func closeSelected() {
+        if let doc = selected { close(doc) } else { window?.window.close() }
+    }
+
+    private func remove(_ doc: OpenDoc) {
+        guard let i = docs.firstIndex(where: { $0.id == doc.id }) else { return }
+        docs.remove(at: i)
+        if selectedID == doc.id {
+            if docs.isEmpty { selectedID = nil } else { select(docs[min(i, docs.count - 1)]) }
+        }
+        if docs.isEmpty { window?.window.close() }
+    }
+
+    /// Red close button: closes every file, asking once if any have unsaved changes.
+    func confirmCloseAll(done: @escaping (Bool) -> Void) {
+        let unsaved = docs.filter { $0.model.dirty }
+        guard !unsaved.isEmpty else { return done(true) }
+        UnsavedPrompt.run(unsaved.map(\.coordinator), action: "closing", in: window?.window, done: done)
+    }
+
+    fileprivate func windowClosed() {
+        docs.removeAll()
+        selectedID = nil
+        window = nil
+    }
+
+    private func showWindow() {
+        if window == nil { window = LibraryWindow(library: self) }
+        if let doc = selected { window?.window.title = doc.url.lastPathComponent }
+        window?.window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
 }
 
-/// One file, one window. Owns the close check for unsaved changes.
 @MainActor
-final class DocumentWindow: NSObject, NSWindowDelegate {
-    let url: URL
+final class LibraryWindow: NSObject, NSWindowDelegate {
     let window: NSWindow
-    private let model = EditorModel()
-    private let onClose: (DocumentWindow) -> Void
+    private let library: Library
 
-    init(url: URL, text: String, cascadeFrom other: NSWindow?, onClose: @escaping (DocumentWindow) -> Void) {
-        self.url = url
-        self.onClose = onClose
+    init(library: Library) {
+        self.library = library
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 780, height: 920),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         super.init()
-        window.title = url.lastPathComponent // used by the Window menu and Mission Control
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 420, height: 300)
+        window.minSize = NSSize(width: 460, height: 300)
         // While resizing, the web view can lag a frame; paint the gap in the theme colour, not black.
         window.backgroundColor = Palette.nsColor
-        window.tabbingMode = .preferred
-        window.contentView = NSHostingView(rootView: ReaderView(initialText: text, fileURL: url, model: model))
+        window.tabbingMode = .disallowed // files go in the sidebar, not macOS tabs
+        window.contentView = NSHostingView(rootView: LibraryView(library: library))
         window.delegate = self
-        if let other {
-            window.setFrameTopLeftPoint(window.cascadeTopLeft(from: NSPoint(x: other.frame.minX, y: other.frame.maxY)))
-        } else {
-            window.center()
-        }
+        window.setFrameAutosaveName("LeafMainWindow")
+        if !window.setFrameUsingName("LeafMainWindow") { window.center() }
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard model.dirty, let coordinator = WebCoordinator.for(window: window) else { return true }
-        coordinator.confirmClose { [weak self] ok in
-            if ok { self?.window.close() } // close() skips this check
+        library.confirmCloseAll { [weak self] ok in
+            if ok { self?.window.close() }
         }
         return false
     }
 
     func windowWillClose(_ notification: Notification) {
-        onClose(self)
+        library.windowClosed()
+    }
+}
+
+/// "You have unsaved changes" with Save All / Cancel / Don't Save, for quitting or closing.
+@MainActor
+enum UnsavedPrompt {
+    static func run(_ editors: [WebCoordinator], action: String, in window: NSWindow?,
+                    done: @escaping (Bool) -> Void) {
+        let alert = NSAlert()
+        alert.messageText = editors.count == 1
+            ? "You have unsaved changes in 1 file."
+            : "You have unsaved changes in \(editors.count) files."
+        alert.informativeText = "Save them before \(action)?"
+        alert.addButton(withTitle: "Save All")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Don't Save")
+        let handle: (NSApplication.ModalResponse) -> Void = { response in
+            switch response {
+            case .alertFirstButtonReturn:
+                var remaining = editors.count, allOK = true
+                for e in editors {
+                    e.save { ok in
+                        allOK = allOK && ok
+                        remaining -= 1
+                        if remaining == 0 { done(allOK) }
+                    }
+                }
+            case .alertThirdButtonReturn: done(true)
+            default: done(false)
+            }
+        }
+        if let window { alert.beginSheetModal(for: window, completionHandler: handle) } else { handle(alert.runModal()) }
     }
 }
 

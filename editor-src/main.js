@@ -8,7 +8,7 @@
 // Built into Resources/web/editor.js with `npm run build`. Swift talks to it through
 // window.leaf (see the bottom of this file) and the "leaf" message handler.
 
-import { EditorState, StateField, StateEffect, Transaction } from '@codemirror/state';
+import { EditorState, StateField, StateEffect, Transaction, Compartment } from '@codemirror/state';
 import { EditorView, Decoration, WidgetType, keymap } from '@codemirror/view';
 import {
   syntaxTree, ensureSyntaxTree, syntaxHighlighting, HighlightStyle,
@@ -358,6 +358,8 @@ const livePreview = StateField.define({
 const post = (msg) => window.webkit?.messageHandlers?.leaf?.postMessage(msg);
 
 let view = null;
+// Live preview can be switched off for a plain Markdown view (⌘E in the app).
+const previewMode = new Compartment();
 let saved = '';
 let dirty = false;
 
@@ -432,7 +434,7 @@ function createEditor(text) {
         search({ top: true }),
         markdown({ base: markdownLanguage, codeLanguages }),
         syntaxHighlighting(highlight),
-        livePreview,
+        previewMode.of(livePreview),
         indentUnit.of('  '),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'off', autocapitalize: 'off' }),
@@ -481,6 +483,11 @@ window.leaf = {
   },
   /** The file changed on disk and there are no unsaved edits: show the new text. */
   reload(text) { saved = text; applyExternal(text); updateDirty(); },
+  /** true: show the raw Markdown everywhere (no hidden symbols, monospace). */
+  setSource(on) {
+    document.documentElement.classList.toggle('source', on);
+    view.dispatch({ effects: previewMode.reconfigure(on ? [] : livePreview) });
+  },
   setTheme(dark) { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; },
   getText() { return view.state.doc.toString(); },
   markSaved(text) { saved = text; updateDirty(); },

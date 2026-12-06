@@ -150,3 +150,10 @@ tr:last-child td { border-bottom: 0; }
 .cm-search button[name=close] { margin-left: auto; color: var(--muted); background: none; border: 0; font-size: 16px; cursor: pointer; }
 .cm-searchMatch { background: rgba(245, 183, 108, .35); border-radius: 2px; }
 .cm-searchMatch-selected { background: rgba(245, 183, 108, .7); }
+
+/* ---- Markdown source view (⌘E): plain text, monospace, nothing hidden ---- */
+html.source .cm-editor .cm-scroller {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: calc(var(--size) * .82) !important; line-height: 1.7 !important;
+}
+html.source .md-heading { font-weight: 650; }

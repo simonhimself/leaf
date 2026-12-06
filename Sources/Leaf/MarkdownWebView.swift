@@ -6,6 +6,8 @@ import WebKit
 @MainActor @Observable
 final class EditorModel {
     var dirty = false
+    /// Showing raw Markdown (⌘E) rather than the rendered page.
+    var source = false
 }
 
 /// The page is a CodeMirror editor (Resources/web, built from editor-src/) running in the
@@ -13,23 +15,7 @@ final class EditorModel {
 /// it reads, watches and saves it; the page only edits text. Bridge:
 ///   Swift → JS: leaf.load / reload / setTheme / getText / markSaved / undo / redo / find
 ///   JS → Swift: "leaf" message handler ({type: "dirty"} and {type: "open", url})
-struct MarkdownWebView: NSViewRepresentable {
-    let initialText: String
-    let fileURL: URL?
-    let dark: Bool
-    let model: EditorModel
-
-    func makeCoordinator() -> WebCoordinator {
-        WebCoordinator(text: initialText, fileURL: fileURL, dark: dark, watch: true, model: model)
-    }
-
-    func makeNSView(context: Context) -> WKWebView { context.coordinator.webView }
-
-    func updateNSView(_ view: WKWebView, context: Context) {
-        context.coordinator.setDark(dark)
-    }
-}
-
+/// One WebCoordinator per open file; LibraryView shows the selected one.
 @MainActor
 final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     let webView: WKWebView
@@ -130,6 +116,8 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
 
     // MARK: Commands
 
+    func setSource(_ on: Bool) { js("leaf.setSource(on)", ["on": on]) }
+
     func run(_ command: String) { js("leaf.\(command)()") }
 
     /// ⌘S: write the editor's text to the file (atomically).
@@ -156,7 +144,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
         webView.window?.isDocumentEdited = dirty // native dot in the close button
     }
 
-    // MARK: Closing with unsaved changes (called by DocumentWindow)
+    // MARK: Closing with unsaved changes (called by Library)
 
     /// Asks Save / Don't Save / Cancel. Calls back with true when it's OK to close.
     func confirmClose(done: @escaping (Bool) -> Void) {
