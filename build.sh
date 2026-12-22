@@ -34,6 +34,14 @@ codesign --force --sign - "$APP" >/dev/null   # ad-hoc signature so macOS will r
 echo "Built $APP"
 
 if [ "$MODE" = "install" ]; then
+  # Leaf may be waiting in the background (Stay Ready); quit it so the new version is used.
+  # It asks about unsaved changes; if it's still running after that, leave everything alone.
+  RUNNING="$HOME/Applications/Leaf.app/Contents/MacOS/Leaf"
+  if pgrep -f "$RUNNING" >/dev/null; then
+    osascript -e 'tell application id "local.leaf.reader" to quit' >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$RUNNING" >/dev/null || break; sleep 0.5; done
+    if pgrep -f "$RUNNING" >/dev/null; then echo "Leaf is still running; quit it and try again." >&2; exit 1; fi
+  fi
   mkdir -p "$HOME/Applications"
   rm -rf "$HOME/Applications/Leaf.app"
   cp -R "$APP" "$HOME/Applications/Leaf.app"

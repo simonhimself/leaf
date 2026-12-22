@@ -93,6 +93,14 @@ that line). Links to other `.md` files open in Leaf.
 Paper and Night follow the system appearance. The moon/sun button (or ⇧⌘D) overrides
 it until macOS next switches between light and dark.
 
+### Faster opening
+
+Choose **Leaf → Stay Ready in the Background** (off by default) if you open files often.
+⌘Q then closes your files and removes Leaf from the Dock, but Leaf keeps waiting so the
+next file opens much faster: about 0.13 s instead of 0.7 s on an M1 Pro. It also starts
+quietly at login, and uses roughly 55 MB plus small WebKit helpers while it waits.
+⌥⌘Q quits completely.
+
 ## How it works
 
 ```mermaid
@@ -103,7 +111,7 @@ flowchart LR
     Swift -->|"⌘S: atomic write"| File
 ```
 
-Leaf is a SwiftUI and AppKit app. Open files share one plain `NSWindow`; each file
+Leaf is an AppKit app with SwiftUI views. Open files share one plain `NSWindow`; each file
 keeps its own system WebKit view (so switching keeps scroll position and undo history), which runs a [CodeMirror 6](https://codemirror.net) editor bundled
 into the app. Nothing is downloaded at runtime.
 
@@ -143,7 +151,10 @@ There is no automated test suite yet; changes are checked with snapshots and by 
 
 | Path | What's there |
 |------|--------------|
-| `Sources/Leaf/LeafApp.swift` | Menus, the window and its list of open files, quit check |
+| `Sources/Leaf/LeafApp.swift` | Startup, the window and its list of open files, quit check |
+| `Sources/Leaf/MainMenu.swift` | The menu bar |
+| `Sources/Leaf/StayReady.swift` | Waiting in the background after ⌘Q |
+| `Sources/Leaf/LaunchTiming.swift` | Launch timeline, written when `LEAF_TIMING` is set |
 | `Sources/Leaf/MarkdownWebView.swift` | WebKit bridge, saving, file watching |
 | `Sources/Leaf/ReaderView.swift`, `Theme.swift` | Sidebar, title strip, Paper / Night switching |
 | `editor-src/main.js` | The in-place editor (live-preview decorations) |
