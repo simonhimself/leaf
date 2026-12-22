@@ -496,3 +496,6 @@ window.leaf = {
   find() { openSearchPanel(view); },
   focus() { view.focus(); },
 };
+
+// document.body doesn't exist yet when this script runs in <head>.
+document.addEventListener('DOMContentLoaded', () => post({ type: 'ready' }));

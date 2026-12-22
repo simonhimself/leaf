@@ -12,7 +12,8 @@ enum Snapshot {
             app.setActivationPolicy(.prohibited)
             let url = URL(fileURLWithPath: input)
             let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-            let coordinator = WebCoordinator(text: text, fileURL: url, dark: dark, watch: false)
+            let coordinator = WebCoordinator()
+            coordinator.show(text: text, fileURL: url, dark: dark, watch: false)
             let width = Double(ProcessInfo.processInfo.environment["LEAF_SNAPSHOT_WIDTH"] ?? "") ?? 780
             let window = NSWindow(contentRect: NSRect(x: -20000, y: 0, width: width, height: 1100),
                                   styleMask: [.borderless], backing: .buffered, defer: false)

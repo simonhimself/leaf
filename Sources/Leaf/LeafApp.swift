@@ -7,88 +7,39 @@ import UniformTypeIdentifiers
 @main
 enum Main {
     static func main() {
+        LaunchTiming.mark("main")
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), args.count > i + 3 {
             Snapshot.run(input: args[i + 1], output: args[i + 2], dark: args[i + 3] == "dark")
         } else {
-            LeafApp.main()
+            MainActor.assumeIsolated { runApp() }
         }
     }
-}
 
-/// SwiftUI provides the menus; the window is managed by `Library` (a plain NSWindow, no
-/// NSDocument). That is deliberate: NSDocument autosaves and shows its own conflict
-/// dialogs, but Leaf only ever writes a file when you press ⌘S.
-struct LeafApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var recents = Recents.shared
-
-    var body: some Scene {
-        Settings { EmptyView() }
-            .commands {
-                CommandGroup(replacing: .appSettings) {}
-                CommandGroup(after: .appInfo) {
-                    Button("Make Leaf the Default Markdown App") { DefaultApp.makeDefault() }
-                }
-                CommandGroup(replacing: .newItem) {
-                    Button("Open\u{2026}") { Library.shared.showOpenPanel() }
-                        .keyboardShortcut("o")
-                    Menu("Open Recent") {
-                        ForEach(recents.urls, id: \.self) { url in
-                            Button(url.lastPathComponent) { Library.shared.open(url) }
-                        }
-                        if !recents.urls.isEmpty { Divider() }
-                        Button("Clear Menu") { recents.clear() }
-                            .disabled(recents.urls.isEmpty)
-                    }
-                }
-                CommandGroup(replacing: .saveItem) {
-                    Button("Close File") { Library.shared.closeSelected() }
-                        .keyboardShortcut("w")
-                    Button("Save") { WebCoordinator.key?.save() }
-                        .keyboardShortcut("s")
-                }
-                // Menu items route to the editor in the front window.
-                CommandGroup(replacing: .undoRedo) {
-                    Button("Undo") { WebCoordinator.key?.run("undo") }
-                        .keyboardShortcut("z")
-                    Button("Redo") { WebCoordinator.key?.run("redo") }
-                        .keyboardShortcut("z", modifiers: [.command, .shift])
-                }
-                CommandGroup(after: .pasteboard) {
-                    Divider()
-                    Button("Find\u{2026}") { WebCoordinator.key?.run("find") }
-                        .keyboardShortcut("f")
-                }
-                CommandGroup(before: .windowList) {
-                    // ⌃Tab / ⌃⇧Tab also work; see the key monitor in AppDelegate.
-                    Button("Next File") { Library.shared.selectAdjacent(1) }
-                        .keyboardShortcut("]", modifiers: [.command, .shift])
-                    Button("Previous File") { Library.shared.selectAdjacent(-1) }
-                        .keyboardShortcut("[", modifiers: [.command, .shift])
-                    Divider()
-                }
-                CommandGroup(after: .toolbar) {
-                    Button("Actual Size") { TextSize.set(1) }
-                        .keyboardShortcut("0")
-                    // "=" is the ⌘+ key on Mac keyboards (works with or without Shift).
-                    Button("Bigger") { TextSize.step(1) }
-                        .keyboardShortcut("=")
-                    Button("Smaller") { TextSize.step(-1) }
-                        .keyboardShortcut("-")
-                    Divider()
-                    Button("Toggle Markdown Source") { Library.shared.selected?.toggleSource() }
-                        .keyboardShortcut("e")
-                    Button("Toggle Night Mode") { Theme.shared.toggle() }
-                        .keyboardShortcut("d", modifiers: [.command, .shift])
-                }
-            }
+    /// A plain AppKit start (no SwiftUI App/Scene: that added ~100 ms to every launch).
+    /// The window is managed by `Library`: a plain NSWindow, no NSDocument. That is
+    /// deliberate: NSDocument autosaves and shows its own conflict dialogs, but Leaf only
+    /// ever writes a file when you press ⌘S.
+    @MainActor private static func runApp() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate // weak; `delegate` lives until run() returns
+        app.setActivationPolicy(.regular)
+        // First thing: WebKit's helper process takes the longest to start, so let it start
+        // in parallel while AppKit finishes launching and delivers the file to open.
+        EditorPool.warmUp()
+        LaunchTiming.mark("web view created")
+        MainMenu.shared.install()
+        LaunchTiming.mark("menus installed")
+        withExtendedLifetime(delegate) { app.run() }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        LaunchTiming.mark("didFinishLaunching")
         Theme.shared.start()
+        LaunchTiming.mark("theme started")
         // ⌃Tab / ⌃⇧Tab switch files. The web view would swallow these before the menu sees
         // them, so catch them here first.
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -102,10 +53,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let url = URL(fileURLWithPath: arg)
             if FileManager.default.fileExists(atPath: url.path) { Library.shared.open(url) }
         }
-        // Launched without a file (e.g. from the Dock): offer the Open panel.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            if Library.shared.isEmpty { Library.shared.showOpenPanel() }
+        if StayReady.isOn, StayReady.launchedAtLogin, Library.shared.isEmpty {
+            StayReady.standBy() // wait quietly for the first file
+            return
         }
+        // Launched without a file (e.g. from the Dock): offer the Open panel.
+        Library.shared.offerOpenPanelIfEmpty()
     }
 
     /// Finder double-click, `open file.md`, drag onto the Dock icon.
@@ -114,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { Library.shared.showOpenPanel() }
+        if !hasVisibleWindows { Library.shared.offerOpenPanelIfEmpty() }
         return true
     }
 
@@ -148,7 +101,8 @@ final class OpenDoc: Identifiable {
 
     init(url: URL, text: String) {
         self.url = url
-        coordinator = WebCoordinator(text: text, fileURL: url, dark: Theme.shared.isDark, watch: true, model: model)
+        coordinator = EditorPool.take()
+        coordinator.show(text: text, fileURL: url, dark: Theme.shared.isDark, watch: true, model: model)
     }
 }
 
@@ -159,12 +113,14 @@ final class Library {
     private(set) var docs: [OpenDoc] = []
     private(set) var selectedID: OpenDoc.ID?
     @ObservationIgnored private var window: LibraryWindow?
+    @ObservationIgnored private var openPanel: NSOpenPanel?
 
     var selected: OpenDoc? { docs.first { $0.id == selectedID } }
     var isEmpty: Bool { docs.isEmpty }
 
     func open(_ url: URL) {
         let url = url.standardizedFileURL
+        openPanel?.cancel(nil) // a file arrived some other way
         if let existing = docs.first(where: { $0.url == url }) {
             select(existing)
             showWindow()
@@ -177,20 +133,41 @@ final class Library {
             NSAlert(error: error).runModal()
             return
         }
+        LaunchTiming.mark("file read")
         let doc = OpenDoc(url: url, text: text)
         docs.append(doc)
-        Recents.shared.add(url)
         select(doc)
+        LaunchTiming.mark("selected")
         showWindow()
+        LaunchTiming.mark("window ordered front")
+        // Talks to a system service, so not while the user is waiting for the window.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        }
     }
 
+    /// Not modal on purpose: a modal panel would hold back files opened from Finder.
     func showOpenPanel() {
+        StayReady.wake()
+        NSApp.activate()
+        if let openPanel { return openPanel.makeKeyAndOrderFront(nil) }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.markdown, .plainText]
         panel.allowsMultipleSelection = true
         panel.message = "Choose Markdown files to open"
-        guard panel.runModal() == .OK else { return }
-        panel.urls.forEach(open)
+        openPanel = panel
+        panel.begin { [weak self] response in
+            self?.openPanel = nil
+            if response == .OK { panel.urls.forEach { self?.open($0) } }
+        }
+    }
+
+    /// Offer the Open panel, unless a file arrives in the next moment (macOS can deliver
+    /// "app opened" just before the file itself).
+    func offerOpenPanelIfEmpty() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in
+            if isEmpty { showOpenPanel() }
+        }
     }
 
     func select(_ doc: OpenDoc) {
@@ -236,13 +213,31 @@ final class Library {
         UnsavedPrompt.run(unsaved.map(\.coordinator), action: "closing", in: window?.window, done: done)
     }
 
+    /// Close every file (asking about unsaved ones), then call `done` unless cancelled.
+    func closeAll(done: @escaping () -> Void) {
+        confirmCloseAll { [weak self] ok in
+            guard ok else { return }
+            self?.window?.window.close()
+            done()
+        }
+    }
+
     fileprivate func windowClosed() {
+        // The window object is kept (hidden) and reused: rebuilding it slows the next open.
         docs.removeAll()
         selectedID = nil
-        window = nil
+        window?.window.isDocumentEdited = false
+    }
+
+    /// Build the window ahead of the first file (used when waiting in the background).
+    func prepareWindow() {
+        if window == nil { window = LibraryWindow(library: self) }
+        window?.window.contentView?.layoutSubtreeIfNeeded()
     }
 
     private func showWindow() {
+        StayReady.wake()
+        LaunchTiming.mark("awake")
         if window == nil { window = LibraryWindow(library: self) }
         if let doc = selected { window?.window.title = doc.url.lastPathComponent }
         window?.window.makeKeyAndOrderFront(nil)
@@ -348,23 +343,6 @@ enum UnsavedPrompt {
             }
         }
         if let window { alert.beginSheetModal(for: window, completionHandler: handle) } else { handle(alert.runModal()) }
-    }
-}
-
-/// Open Recent, kept in the system's recent-documents list (also shown on the Dock icon).
-@MainActor @Observable
-final class Recents {
-    static let shared = Recents()
-    private(set) var urls: [URL] = NSDocumentController.shared.recentDocumentURLs
-
-    func add(_ url: URL) {
-        NSDocumentController.shared.noteNewRecentDocumentURL(url)
-        urls = NSDocumentController.shared.recentDocumentURLs
-    }
-
-    func clear() {
-        NSDocumentController.shared.clearRecentDocuments(nil)
-        urls = []
     }
 }
 

@@ -19,12 +19,16 @@ final class EditorModel {
 @MainActor
 final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     let webView: WKWebView
-    let model: EditorModel?
+    private(set) var model: EditorModel?
     /// Last text known to be on disk (what "saved" means).
-    private var diskText: String
-    private let fileURL: URL?
-    private var dark: Bool
+    private var diskText = ""
+    private var fileURL: URL?
+    private var dark = false
+    /// The page and editor.js are running and can take a document.
+    private var pageReady = false
+    /// A document was given to the page (`show` ran and the page was ready).
     private var loaded = false
+    private var hasDocument = false
     private var watcher: FileWatcher?
     private let pageURL: URL
     /// Called after the first render (used by snapshot mode).
@@ -41,11 +45,9 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
 
     var isDirty: Bool { model?.dirty ?? false }
 
-    init(text: String, fileURL: URL?, dark: Bool, watch: Bool, model: EditorModel? = nil) {
-        diskText = text
-        self.fileURL = fileURL
-        self.dark = dark
-        self.model = model
+    /// Creates the web view and starts loading the (empty) editor page. Call `show` at any
+    /// time to give it a file; this split lets EditorPool prepare an editor ahead of time.
+    override init() {
         guard let page = Bundle.main.url(forResource: "reader", withExtension: "html", subdirectory: "web") else {
             fatalError("reader.html missing from the app bundle; build with ./build.sh")
         }
@@ -53,19 +55,34 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
 
         let config = WKWebViewConfiguration()
         config.suppressesIncrementalRendering = true
+        // Keep prepared editors responsive while they're not on screen yet.
+        config.preferences.inactiveSchedulingPolicy = .none
         webView = WKWebView(frame: .zero, configuration: config)
         webView.setValue(false, forKey: "drawsBackground") // no white flash; SwiftUI paints behind
         webView.allowsMagnification = true
-        webView.pageZoom = TextSize.zoom
         webView.underPageBackgroundColor = Palette.nsColor // overscroll / resize gaps
         WebCoordinator.disableSmartSubstitutions(webView)
         super.init()
         config.userContentController.add(WeakMessageHandler(self), name: "leaf")
         webView.navigationDelegate = self
-        // Read access to "/" lets relative images (./img.png) next to the .md file load.
-        webView.loadFileURL(page, allowingReadAccessTo: URL(fileURLWithPath: "/"))
+        loadPage()
         WebCoordinator.all.add(self)
+    }
 
+    private func loadPage() {
+        // Read access to "/" lets relative images (./img.png) next to the .md file load.
+        webView.loadFileURL(pageURL, allowingReadAccessTo: URL(fileURLWithPath: "/"))
+    }
+
+    /// Give this editor its file. Call once.
+    func show(text: String, fileURL: URL?, dark: Bool, watch: Bool, model: EditorModel? = nil) {
+        diskText = text
+        self.fileURL = fileURL
+        self.dark = dark
+        self.model = model
+        hasDocument = true
+        webView.pageZoom = TextSize.zoom
+        loadIfReady()
         if watch, let fileURL {
             watcher = FileWatcher(url: fileURL) { [weak self] in self?.reloadFromDisk() }
         }
@@ -113,6 +130,23 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
         guard !isDirty else { return }
         diskText = new
         js("leaf.reload(text)", ["text": new])
+    }
+
+    /// Runs once both the page and the document are there, in whichever order they arrive.
+    private func loadIfReady() {
+        guard pageReady, hasDocument, !loaded else { return }
+        loaded = true
+        let base = fileURL?.deletingLastPathComponent().absoluteString ?? ""
+        js("leaf.load(text, base, dark)", ["text": diskText, "base": base, "dark": dark]) { [weak self] _ in
+            LaunchTiming.mark("document rendered")
+            self?.onRendered?()
+            if LaunchTiming.enabled {
+                self?.js("await new Promise(r => requestAnimationFrame(() => setTimeout(r)))") { _ in
+                    LaunchTiming.mark("painted")
+                }
+            }
+            EditorPool.refillSoon()
+        }
     }
 
     // MARK: Commands
@@ -171,6 +205,10 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         switch type {
+        case "ready": // end of editor.js; earlier than WebKit's "navigation finished"
+            LaunchTiming.mark("editor page ready")
+            pageReady = true
+            loadIfReady()
         case "dirty":
             setDirty(body["dirty"] as? Bool ?? false)
         case "open":
@@ -184,7 +222,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
         let ext = url.pathExtension.lowercased()
         if url.isFileURL, ["md", "markdown", "mdown", "mkd", "mkdn"].contains(ext) {
             // Links to other notes open in Leaf.
-            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+            Library.shared.open(url)
         } else if ["http", "https", "mailto", "file"].contains(url.scheme?.lowercased() ?? "") {
             NSWorkspace.shared.open(url)
         }
@@ -192,18 +230,46 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandl
 
     // MARK: WKNavigationDelegate
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        loaded = true
-        let base = fileURL?.deletingLastPathComponent().absoluteString ?? ""
-        js("leaf.load(text, base, dark)", ["text": diskText, "base": base, "dark": dark]) { [weak self] _ in
-            self?.onRendered?()
-        }
+    /// macOS can end a web process when memory is short (most likely the idle spare). Start
+    /// the page again; an open file comes back with its last saved text.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        pageReady = false
+        loaded = false
+        if hasDocument { setDirty(false) }
+        loadPage()
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         // Only our own page may load in the view; links are handled by the editor (see "open").
         decisionHandler(action.request.url == pageURL ? .allow : .cancel)
+    }
+}
+
+/// Keeps one editor prepared (web view, WebKit process, editor.js all running) so a file
+/// opened while Leaf is running appears at once instead of waiting for a new web view.
+@MainActor
+enum EditorPool {
+    private static var spare: WebCoordinator?
+    private static var refillPending = false
+
+    static func warmUp() {
+        if spare == nil { spare = WebCoordinator() }
+    }
+
+    static func take() -> WebCoordinator {
+        defer { spare = nil }
+        return spare ?? WebCoordinator()
+    }
+
+    /// Prepare the next one after the current file has settled on screen.
+    static func refillSoon() {
+        guard spare == nil, !refillPending else { return }
+        refillPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            refillPending = false
+            warmUp()
+        }
     }
 }
 
