@@ -96,10 +96,12 @@ it until macOS next switches between light and dark.
 ### Faster opening
 
 Choose **Leaf → Stay Ready in the Background** (off by default) if you open files often.
-⌘Q then closes your files and removes Leaf from the Dock, but Leaf keeps waiting so the
-next file opens much faster: about 0.13 s instead of 0.7 s on an M1 Pro. It also starts
+Leaf then lives in the menu bar instead of the Dock: ⌘Q closes your files, but Leaf keeps
+waiting so the next file opens much faster: about 0.13 s instead of 0.7 s on an M1 Pro. It also starts
 quietly at login, and uses roughly 55 MB plus small WebKit helpers while it waits.
-⌥⌘Q quits completely.
+The leaf icon lists open and recent files, turns this off again, and quits completely
+(also ⌥⌘Q). Without a Dock icon, macOS doesn't show Leaf in ⌘Tab or display its
+File and Edit menus; the keyboard shortcuts still work.
 
 ## How it works
 
@@ -154,6 +156,7 @@ There is no automated test suite yet; changes are checked with snapshots and by 
 | `Sources/Leaf/LeafApp.swift` | Startup, the window and its list of open files, quit check |
 | `Sources/Leaf/MainMenu.swift` | The menu bar |
 | `Sources/Leaf/StayReady.swift` | Waiting in the background after ⌘Q |
+| `Sources/Leaf/StatusItem.swift` | The menu bar icon |
 | `Sources/Leaf/LaunchTiming.swift` | Launch timeline, written when `LEAF_TIMING` is set |
 | `Sources/Leaf/MarkdownWebView.swift` | WebKit bridge, saving, file watching |
 | `Sources/Leaf/ReaderView.swift`, `Theme.swift` | Sidebar, title strip, Paper / Night switching |

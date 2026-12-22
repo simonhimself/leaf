@@ -24,7 +24,7 @@ enum Main {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate // weak; `delegate` lives until run() returns
-        app.setActivationPolicy(.regular)
+        app.setActivationPolicy(StayReady.isOn ? .accessory : .regular) // see StayReady
         // First thing: WebKit's helper process takes the longest to start, so let it start
         // in parallel while AppKit finishes launching and delivers the file to open.
         EditorPool.warmUp()
@@ -39,6 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         LaunchTiming.mark("didFinishLaunching")
         Theme.shared.start()
+        // After the first file is on screen, so it doesn't slow a cold start.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { StatusItem.shared.update() }
         LaunchTiming.mark("theme started")
         // ⌃Tab / ⌃⇧Tab switch files. The web view would swallow these before the menu sees
         // them, so catch them here first.
@@ -53,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let url = URL(fileURLWithPath: arg)
             if FileManager.default.fileExists(atPath: url.path) { Library.shared.open(url) }
         }
-        if StayReady.isOn, StayReady.launchedAtLogin, Library.shared.isEmpty {
+        if StayReady.isOn, StayReady.launchedQuietly, Library.shared.isEmpty {
             StayReady.standBy() // wait quietly for the first file
             return
         }
@@ -217,6 +219,7 @@ final class Library {
     func closeAll(done: @escaping () -> Void) {
         confirmCloseAll { [weak self] ok in
             guard ok else { return }
+            self?.openPanel?.cancel(nil)
             self?.window?.window.close()
             done()
         }
@@ -227,6 +230,8 @@ final class Library {
         docs.removeAll()
         selectedID = nil
         window?.window.isDocumentEdited = false
+        // Without a Dock icon there's nothing left to be in front of: return to the last app.
+        if StayReady.isOn { DispatchQueue.main.async { if self.isEmpty, self.openPanel == nil { StayReady.standBy() } } }
     }
 
     /// Build the window ahead of the first file (used when waiting in the background).
@@ -235,13 +240,15 @@ final class Library {
         window?.window.contentView?.layoutSubtreeIfNeeded()
     }
 
-    private func showWindow() {
+    func showWindow() {
         StayReady.wake()
         LaunchTiming.mark("awake")
         if window == nil { window = LibraryWindow(library: self) }
         if let doc = selected { window?.window.title = doc.url.lastPathComponent }
         window?.window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        // The user just asked for this file. An app without a Dock icon isn't always given
+        // focus by the plain activate(), which would leave the window behind others.
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
 

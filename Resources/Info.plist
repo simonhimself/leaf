@@ -14,6 +14,9 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<!-- Start without a Dock icon; Leaf adds it itself unless "Stay Ready in the Background" is
+	     on. The other way round, macOS puts the Dock icon back whenever it reopens the app. -->
+	<key>LSUIElement</key><true/>
 	<!-- Lets Finder offer Leaf for .md files ("Open With", "Change All…"). -->
 	<key>CFBundleDocumentTypes</key>
 	<array>

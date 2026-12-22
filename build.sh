@@ -47,6 +47,10 @@ if [ "$MODE" = "install" ]; then
   cp -R "$APP" "$HOME/Applications/Leaf.app"
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Leaf.app"
   echo "Installed to ~/Applications/Leaf.app"
+  # Background mode on: start waiting again, without a window or taking focus.
+  if [ "$(defaults read local.leaf.reader StayReady 2>/dev/null)" = 1 ]; then
+    open -g "$HOME/Applications/Leaf.app" --args --standby
+  fi
 fi
 
 if [ "$MODE" = "release" ]; then
