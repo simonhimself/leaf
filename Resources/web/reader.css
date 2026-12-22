@@ -11,7 +11,7 @@ html {
   --rule: #e7e2d8; --quote: #c9b89a; --sel: rgba(201, 184, 154, .42);
   --code-bg: #f1eee8; --code-fg: #3d3a35;
   --inline-bg: #efece5; --inline-fg: #5a4a3c;
-  --box: #b8b0a2; --caret: #a2574a;
+  --box: #b8b0a2; --caret: #c4502f; /* accent, but brighter: a thin line needs it */
   --body: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
   --size: 17px; --lh: 1.68;
   --c-kw: #a2574a; --c-str: #5e7d4a; --c-num: #9a6a1e; --c-com: #a29d92;
@@ -57,7 +57,11 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .cm-editor .cm-content { padding: 14px 0 45vh !important; caret-color: transparent !important; } /* see textCursor in main.js */
 .cm-editor .cm-line { padding: 0 !important; }
 .cm-editor .cm-line.md-codeblock { padding: 0 16px !important; }
-.cm-editor .cm-cursor { border-left: 2px solid var(--caret) !important; margin-left: -1px !important; }
+/* Text boxes have spare room above the letters but not below; trim it so the cursor is centred on them. */
+.cm-editor .cm-cursor {
+  border-left: 1.5px solid var(--caret) !important; margin-left: -.75px !important;
+  clip-path: inset(12% 0 0 0 round 1px);
+}
 .cm-editor .cm-selectionBackground, .cm-editor.cm-focused .cm-selectionBackground { background: var(--sel) !important; }
 .cm-content ::selection { background: var(--sel); }
 
