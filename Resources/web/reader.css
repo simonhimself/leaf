@@ -54,10 +54,10 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
   font-family: var(--body) !important; font-size: var(--size) !important; line-height: var(--lh) !important;
   overflow: visible !important;
 }
-.cm-editor .cm-content { padding: 14px 0 45vh !important; caret-color: var(--caret); }
+.cm-editor .cm-content { padding: 14px 0 45vh !important; caret-color: transparent !important; } /* see textCursor in main.js */
 .cm-editor .cm-line { padding: 0 !important; }
 .cm-editor .cm-line.md-codeblock { padding: 0 16px !important; }
-.cm-editor .cm-cursor { border-left: 2px solid var(--caret) !important; }
+.cm-editor .cm-cursor { border-left: 2px solid var(--caret) !important; margin-left: -1px !important; }
 .cm-editor .cm-selectionBackground, .cm-editor.cm-focused .cm-selectionBackground { background: var(--sel) !important; }
 .cm-content ::selection { background: var(--sel); }
 

@@ -9,7 +9,7 @@
 // window.leaf (see the bottom of this file) and the "leaf" message handler.
 
 import { EditorState, StateField, StateEffect, Transaction, Compartment } from '@codemirror/state';
-import { EditorView, Decoration, WidgetType, keymap } from '@codemirror/view';
+import { EditorView, Decoration, WidgetType, keymap, layer, RectangleMarker } from '@codemirror/view';
 import {
   syntaxTree, ensureSyntaxTree, syntaxHighlighting, HighlightStyle,
   LanguageDescription, LanguageSupport, StreamLanguage, indentUnit,
@@ -353,6 +353,30 @@ const livePreview = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+// ---------- Text cursor ----------
+
+// WebKit stretches its own cursor over the space between lines, so with our roomy line
+// spacing it towered over the text. Hide it (caret-color in reader.css) and draw one as tall
+// as the text. CodeMirror's drawSelection would do this too, but it also replaces the
+// selection highlight, which would then sit behind code block backgrounds.
+// The class names give us CodeMirror's own cursor styles: shown only when focused, blinking.
+const textCursor = layer({
+  above: true,
+  class: 'cm-cursorLayer',
+  markers(v) {
+    const range = v.state.selection.main;
+    return range.empty ? RectangleMarker.forRange(v, 'cm-cursor cm-cursor-primary', range) : [];
+  },
+  update(u, dom) {
+    // Restart the blink on every move, so the cursor stays visible while typing.
+    if (u.transactions.some((tr) => tr.selection || tr.docChanged)) {
+      dom.style.animationName = dom.style.animationName === 'cm-blink' ? 'cm-blink2' : 'cm-blink';
+    }
+    return u.docChanged || u.selectionSet || u.geometryChanged || u.viewportChanged;
+  },
+  mount(dom) { dom.style.animationDuration = '1200ms'; },
+});
+
 // ---------- Bridge to Swift ----------
 
 const post = (msg) => window.webkit?.messageHandlers?.leaf?.postMessage(msg);
@@ -435,6 +459,7 @@ function createEditor(text) {
         markdown({ base: markdownLanguage, codeLanguages }),
         syntaxHighlighting(highlight),
         previewMode.of(livePreview),
+        textCursor,
         indentUnit.of('  '),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'off', autocapitalize: 'off' }),
